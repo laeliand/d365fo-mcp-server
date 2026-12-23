@@ -746,7 +746,9 @@ describe('add-diagnostic-suppression through the modify surface', () => {
     // The XML is written — the suppression may be for a real but uncatalogued moniker,
     // or for a beta rule not yet in the extraction. The caller decides, not the tool.
     expect(result.isError).toBeFalsy();
-    expect(written('IgnoreDiagnostics')).toContain('BPMenuItemOperationalDomain');
+    const xml = written('IgnoreDiagnostics');
+    expect(xml).toBeTruthy();
+    expect(xml).toContain('BPMenuItemOperationalDomain');
 
     // The warning is surfaced so the caller can act on it.
     const text = result.content[0].text as string;

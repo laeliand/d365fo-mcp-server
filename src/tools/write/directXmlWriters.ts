@@ -3610,7 +3610,8 @@ export const directXmlAddDiagnosticSuppression = serializedOnFile(async (
 
     const built = buildSuppressionXml(input as any);
     if (built.errors.length > 0) {
-      return { success: false, message: `❌ ${built.errors.join('\n❌ ')}` };
+      const warningPrefix = built.warnings.length ? built.warnings.map(w => `⚠️ ${w}`).join('\n') + '\n' : '';
+      return { success: false, message: `${warningPrefix}❌ ${built.errors.join('\n❌ ')}` };
     }
 
     const outcome = addDiagnosticSuppression(content, built.xml);
