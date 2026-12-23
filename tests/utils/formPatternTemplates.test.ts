@@ -54,6 +54,20 @@ describe('SimpleList pattern', () => {
     expect(hasDesignProperty(xml, 'TitleDataSource', 'TestDS')).toBe(true);
   });
 
+  it('has Style=SimpleList on Design', () => {
+    // Regression: Style was missing from the scaffolded form, requiring a
+    // manual modify-property call to add it. The template must write it.
+    expect(hasDesignProperty(xml, 'Style', 'SimpleList')).toBe(true);
+  });
+
+  it('has no Tab or TabPage control', () => {
+    // Regression: a Tab/TabPage container was wrongly added to SimpleList forms.
+    // SimpleList uses only ActionPane + CustomFilterGroup + Grid — no Tab.
+    expect(hasNamedControl(xml, 'Tab')).toBe(false);
+    expect(xml).not.toContain('AxFormTabControl');
+    expect(xml).not.toContain('AxFormTabPageControl');
+  });
+
   it('has ActionPane control', () => {
     expect(hasNamedControl(xml, 'ActionPane')).toBe(true);
     expect(xml).toContain('AxFormActionPaneControl');
