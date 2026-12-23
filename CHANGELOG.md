@@ -392,6 +392,16 @@ those are called out explicitly below.
 
 ### Fixed
 
+- **`add-diagnostic-suppression` warns when the moniker is not in the known catalog.**
+  Passing an unrecognised moniker (e.g. a typo or a name invented from memory rather than
+  copied from an actual `run_bp_check` finding) produced a silently-written suppression that
+  xppbp ignores — the entry has no effect at BP-check time, with no feedback to the caller.
+  The operation now surfaces a `⚠️` warning in the success message: "Moniker '<value>' is not
+  in the extracted catalog. The suppression will be written but may have no effect if the
+  moniker is incorrect. Closest catalog names: [list]." The XML is still written, because the
+  moniker may be real but absent from the extraction. `get_knowledge(kind="bp-moniker",
+  action="suppress")` already behaved this way; `add-diagnostic-suppression` now matches it.
+
 - **`labels(action="search")` reads an uppercase NOT, OR, AND or NEAR as a word, and keeps
   punctuated queries on the index.** Only hyphenated words were quoted for FTS5, so the rest of
   the query was FTS5 syntax: `Do NOT post` returned the labels with "do" that do not contain

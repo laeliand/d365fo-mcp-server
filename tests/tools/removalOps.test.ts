@@ -727,4 +727,33 @@ describe('add-diagnostic-suppression through the modify surface', () => {
     expect(result.content[0].text as string).toContain('not a suppression list');
     expect(written('AxSecurityPrivilege')).toBeUndefined();
   });
+
+  it('warns — but still writes — when diagnosticMoniker is not in the known catalog', async () => {
+    // The failure this guards: a user passing BPMenuItemOperationalDomain (not a real
+    // moniker) gets a silently-written suppression that xppbp ignores, with no indication
+    // that the entry will have no effect. The fix: surface the catalog miss as a ⚠️ in
+    // the success response so the caller can verify the moniker against a real BP finding.
+    const result = await modifyD365FileTool(
+      req('ignore-diagnostic-list', 'MyModel_BPSuppressions', SUPP_PATH, {
+        operation: 'add-diagnostic-suppression',
+        diagnosticMoniker: 'BPMenuItemOperationalDomain',
+        diagnosticPath: 'dynamics://MenuItemDisplay/ConDemoSomePage',
+        diagnosticJustification: 'Not applicable to this menu item type.',
+      }),
+      ctx,
+    );
+
+    // The XML is written — the suppression may be for a real but uncatalogued moniker,
+    // or for a beta rule not yet in the extraction. The caller decides, not the tool.
+    expect(result.isError).toBeFalsy();
+    expect(written('IgnoreDiagnostics')).toContain('BPMenuItemOperationalDomain');
+
+    // The warning is surfaced so the caller can act on it.
+    const text = result.content[0].text as string;
+    expect(text).toContain('⚠️');
+    expect(text).toContain('not in the extracted catalog');
+    expect(text).toContain('BPMenuItemOperationalDomain');
+    // The ✅ still appears — the file was written.
+    expect(text).toContain('✅');
+  });
 });
