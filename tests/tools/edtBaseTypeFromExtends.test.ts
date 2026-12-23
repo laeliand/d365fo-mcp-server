@@ -52,6 +52,27 @@ describe('withEdtTypeFromExtends', () => {
     }
   });
 
+  it('strips a primitive extends and promotes it to edtType (Guid, no bridge, no db)', async () => {
+    const props = await withEdtTypeFromExtends({ extends: 'Guid' }, undefined, undefined);
+    expect(props?.edtType).toBe('Guid');
+    expect(props?.extends).toBeUndefined();
+  });
+
+  it('strips a primitive extends regardless of bridge availability', async () => {
+    // The bridge cannot resolve primitive names as EDTs; the primitive path must not
+    // fall through to the bridge lookup and re-add `extends` via a baseType return.
+    const props = await withEdtTypeFromExtends({ extends: 'Guid' }, bridgeWith(undefined), undefined);
+    expect(props?.edtType).toBe('Guid');
+    expect(props?.extends).toBeUndefined();
+  });
+
+  it('strips a primitive extends and writes correct AxEdtGuid XML (no bridge, no db)', async () => {
+    const props = await withEdtTypeFromExtends({ extends: 'Guid', label: '@X:MyGuidId' }, undefined, undefined);
+    const xml = XmlTemplateGenerator.generateAxEdtXml('MyGuidId', props);
+    expect(xml).toContain('i:type="AxEdtGuid"');
+    expect(xml).not.toContain('<Extends>');
+  });
+
   it('does nothing without extends', async () => {
     await expect(withEdtTypeFromExtends(undefined, bridgeWith('Real'), undefined)).resolves.toBeUndefined();
     const props = { label: '@X:Y' };
@@ -102,6 +123,22 @@ describe('withEdtTypeFromExtends — enum parents', () => {
     const xml = XmlTemplateGenerator.generateAxEdtXml('MyApprovedFlag', props);
     expect(xml).toContain('i:type="AxEdtEnum"');
     expect(xml).toMatch(/<TableReferences \/>\s*<EnumType>NoYes<\/EnumType>\s*<\/AxEdt>/);
+  });
+});
+
+describe('generateAxEdtXml — Guid primitive as extends', () => {
+  // Defensive: even when `withEdtTypeFromExtends` is not called, passing
+  // `extends: "Guid"` directly to the XML generator must produce correct output.
+  it('uses i:type="AxEdtGuid" and omits <Extends> when extends is the Guid primitive', () => {
+    const xml = XmlTemplateGenerator.generateAxEdtXml('ContosoSessionId', { extends: 'Guid' });
+    expect(xml).toContain('i:type="AxEdtGuid"');
+    expect(xml).not.toContain('<Extends>');
+  });
+
+  it('uses the explicit edtType when both edtType and a real parent EDT are given', () => {
+    const xml = XmlTemplateGenerator.generateAxEdtXml('ContosoChildGuid', { edtType: 'Guid', extends: 'SomeParentGuidEdt' });
+    expect(xml).toContain('i:type="AxEdtGuid"');
+    expect(xml).toContain('<Extends>SomeParentGuidEdt</Extends>');
   });
 });
 

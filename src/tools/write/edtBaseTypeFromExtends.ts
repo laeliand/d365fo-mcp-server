@@ -22,6 +22,7 @@
 
 import type { BridgeClient } from '../../bridge/bridgeClient.js';
 import { bridgeEdtBaseType, resolveEdtBaseType, resolveEdtEnumType } from '../smart/generateSmartTable.js';
+import { edtITypeOf } from '../xml/edtTypes.js';
 
 export async function withEdtTypeFromExtends(
   properties: Record<string, unknown> | undefined,
@@ -34,6 +35,15 @@ export async function withEdtTypeFromExtends(
   const explicit = properties?.edtType;
   const explicitEnum = typeof explicit === 'string' && /^(axedt)?enum$/i.test(explicit);
   if (explicit && (!explicitEnum || properties?.enumType)) return properties;
+
+  // `extends` names a D365FO primitive (Guid, Real, Int, …) rather than a parent EDT.
+  // A primitive is not a valid <Extends> target — it describes the i:type. Strip it
+  // from properties and promote it to `edtType` so neither the bridge nor the XML
+  // writer emits a spurious <Extends>Guid</Extends>.
+  if (!explicit && edtITypeOf(name)) {
+    const { extends: _, ...rest } = properties;
+    return { ...rest, edtType: name };
+  }
 
   const enumType = await parentEnumType(name, bridge, db);
   if (enumType) return { ...properties, edtType: 'Enum', enumType };

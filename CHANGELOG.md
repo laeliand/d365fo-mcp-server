@@ -392,6 +392,17 @@ those are called out explicitly below.
 
 ### Fixed
 
+- **Creating a Guid EDT now writes `i:type="AxEdtGuid"` instead of `<Extends>Guid</Extends>`.**
+  When `extends: "Guid"` (or another primitive base type name such as `Real`, `Int`, `Int64`,
+  `Date`, `UtcDateTime`, `Container`) was passed to `create(objectType="edt")`, the generated
+  XML kept `<Extends>Guid</Extends>` even though `Guid` is a D365FO primitive — not a parent EDT.
+  The AOT then treated the field as `AxEdtString` and the form showed the wrong field type. Both
+  fix sites are now covered: `withEdtTypeFromExtends` strips the primitive from `extends` and
+  promotes it to `edtType` before anything reaches the bridge or the XML writer (so the bridge
+  also receives the correct `BaseType`), and `generateAxEdtXml` suppresses `<Extends>` as a
+  defensive fallback when a primitive name slips through. All other EDT `extends` values —
+  real parent EDT names like `AmountCur` or `RecId` — are unaffected.
+
 - **`labels(action="search")` reads an uppercase NOT, OR, AND or NEAR as a word, and keeps
   punctuated queries on the index.** Only hyphenated words were quoted for FTS5, so the rest of
   the query was FTS5 syntax: `Do NOT post` returned the labels with "do" that do not contain

@@ -2117,10 +2117,15 @@ ${defaultParamGroupXml}
    * Accepts the AxEdt* form or a plain base type name (edtTypes.ts).
    */
   static generateAxEdtXml(name: string, properties?: Record<string, any>): string {
-    const edtType = edtITypeOf(properties?.edtType || 'String');
+    // If `extends` names a primitive base type (Guid, Real, Int, …) it is not a parent
+    // EDT — it IS the base type. Use it as the i:type and suppress <Extends>, which
+    // D365FO does not accept for primitives (the AOT treats the field as AxEdtString).
+    const rawExtends: string | undefined = properties?.extends;
+    const extendsIsPrimitive = typeof rawExtends === 'string' && edtITypeOf(rawExtends) !== undefined;
+    const edtType = edtITypeOf(properties?.edtType ?? (extendsIsPrimitive ? rawExtends : 'String'));
     if (!edtType) throw new Error(`edtType '${properties?.edtType}' is not a base type of an EDT. Valid: ${EDT_TYPE_NAMES}`);
     const label = properties?.label || '@TODO:LabelId';
-    const extends_ = properties?.extends ? `\n\t<Extends>${properties.extends}</Extends>` : '';
+    const extends_ = !extendsIsPrimitive && rawExtends ? `\n\t<Extends>${rawExtends}</Extends>` : '';
     const stringSize = edtType === 'AxEdtString'
       ? `\n\t<StringSize>${properties?.stringSize ?? 30}</StringSize>` : '';
     // An enum EDT names its enum after <TableReferences />, as shipped ones do
