@@ -28,6 +28,23 @@ those are called out explicitly below.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`add-control` now emits `AxFormComboBoxControl` for enum-typed fields even when
+  the symbol index cannot resolve the enum name.** Previously, if the index stored
+  `'Enum'` as the field's signature (older index builds without the full EDT chain)
+  and the data source name did not match the table, the specificity chain produced
+  nothing and the control fell back to `AxFormStringControl` — a text box over an
+  enum that the VS designer would never produce. The fix adds a final fallback: when
+  the table's own XML has already established `typeValue: 'ComboBox'` or `'CheckBox'`
+  for the field, that value is returned instead of `undefined`.
+
+- **`add-control` now returns an error when the field is Guid-typed.** D365FO has
+  no `AxFormGuidControl`, so the previous behaviour (silently writing a control
+  element the build rejects) produced invalid XML with no warning. The call now
+  returns `❌ D365FO has no form control type for Guid fields. This field cannot be
+  added to a form group or grid as a visible control.` and writes nothing.
+
 ### Added
 
 - **A data entity's joined data source can select just the columns you name.**

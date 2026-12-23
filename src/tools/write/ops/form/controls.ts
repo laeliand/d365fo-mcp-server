@@ -11,7 +11,7 @@ import { fitAddedGridColumnFor } from '../../../../utils/gridColumnDisplayHeight
 import { bridgeAddFormControl, pickAddControlType } from '../../referenceGroupControl.js';
 import { resolveChildControlTypes } from '../../addControlChildren.js';
 import { formStructureOp } from '../../formStructureOps.js';
-import { resolveControlTypeForField } from '../../fieldControlType.js';
+import { resolveControlTypeForField, unsupportedControlTypeMessage } from '../../fieldControlType.js';
 import { addBaseFormControl, directXmlAddControl, directXmlRemoveControl, directXmlRenameControl, viaXmlFallback } from '../../directXmlWriters.js';
 import type { ModifyBridgeResult, ModifyOperation } from '../operation.js';
 import { FORM_OP_SPECS } from './specs.js';
@@ -24,11 +24,19 @@ export const addControl: ModifyOperation = {
     let note = '';
     if ((args as any).controlName && (args as any).parentControl) {
       // A surrogate foreign key gets the designer's reference group (referenceGroupControl.ts).
+      const inferredControlType =
+        (args as any).controlType
+        ?? resolveControlTypeForField((args as any).controlDataSource, (args as any).controlDataField, symbolIndex?.getReadDb?.());
+      const unsupportedMsg = unsupportedControlTypeMessage(inferredControlType);
+      if (unsupportedMsg) {
+        return {
+          content: [{ type: 'text', text: `❌ ${unsupportedMsg}` }],
+          isError: true,
+        };
+      }
       const { controlType: resolvedControlType, note: controlTypeNote } = await pickAddControlType(
         args as any, objectType, objectName, actualFilePath, symbolIndex,
-        (args as any).controlType
-          ?? resolveControlTypeForField((args as any).controlDataSource, (args as any).controlDataField, symbolIndex?.getReadDb?.())
-          ?? 'String');
+        inferredControlType ?? 'String');
       note += controlTypeNote;
       // The bridge's AddControl resolves its target via _provider.Forms, which
       // never contains a form EXTENSION (keyed "Base.Suffix" in FormExtensions).

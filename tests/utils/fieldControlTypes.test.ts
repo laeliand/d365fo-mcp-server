@@ -20,6 +20,12 @@ describe('controlForTableField', () => {
     expect(controlForTableField('AxTableFieldUtcDateTime')).toEqual({ iType: 'AxFormDateTimeControl', typeValue: 'DateTime' });
   });
 
+  it('maps a Guid field to the Guid typeValue (triggering the unsupported-type guard)', () => {
+    // D365FO has no AxFormGuidControl; this value causes controls.ts to reject the
+    // add-control call with an error rather than writing invalid XML.
+    expect(controlForTableField('AxTableFieldGuid')).toEqual({ iType: 'AxFormGuidControl', typeValue: 'Guid' });
+  });
+
   it('maps a non-NoYes enum to a ComboBox', () => {
     expect(controlForTableField('AxTableFieldEnum', 'SalesStatus')).toEqual({
       iType: 'AxFormComboBoxControl',

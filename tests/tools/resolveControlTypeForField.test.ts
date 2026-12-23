@@ -12,7 +12,7 @@
  */
 
 import { describe, it, expect } from 'vitest';
-import { resolveControlTypeForField } from '../../src/tools/write/fieldControlType';
+import { resolveControlTypeForField, unsupportedControlTypeMessage } from '../../src/tools/write/fieldControlType';
 
 interface Row { [k: string]: unknown }
 
@@ -172,6 +172,105 @@ describe('resolveControlTypeForField', () => {
   it('still answers without an index, via the name heuristic', () => {
     // No db at all: must not throw, and must not claim ComboBox it cannot know.
     expect(resolveControlTypeForField('CustTable', 'TransDate', undefined)).toBe('Date');
+  });
+});
+
+describe('resolveControlTypeForField: enum own-type fallback (Bug 1)', () => {
+  // When the index stores 'Enum' (a base-type keyword) as the field's signature,
+  // resolveFieldEdt returns null and the enum specificity chain produces nothing.
+  // The fallback must return the own typeValue (ComboBox/CheckBox) rather than
+  // falling through to the String default.
+  it('returns ComboBox when own type is ComboBox but the specificity chain resolves nothing', async () => {
+    const fs = await import('fs');
+    const os = await import('os');
+    const path = await import('path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ctrltype-enum-'));
+    const file = path.join(dir, 'ContosoOrders.xml');
+    fs.writeFileSync(file,
+      `<AxTable xmlns:i="http://www.w3.org/2001/XMLSchema-instance"><Name>ContosoOrders</Name><Fields>` +
+      `<AxTableField xmlns="" i:type="AxTableFieldEnum"><Name>Status</Name><EnumType>ContosoOrderStatus</EnumType></AxTableField>` +
+      `</Fields></AxTable>`);
+    try {
+      // Signature 'Enum' is a base-type keyword → resolveFieldEdt returns null.
+      // No enums registered → field name 'Status' is not an enum → chain produces nothing.
+      const base = fakeDb({ fields: { 'ContosoOrders.Status': 'Enum' } });
+      const db = {
+        prepare(sql: string) {
+          const inner = base.prepare(sql);
+          if (/SELECT file_path FROM symbols/.test(sql)) return { ...inner, get: () => ({ file_path: file }) };
+          return inner;
+        },
+      };
+      expect(resolveControlTypeForField('ContosoOrders', 'Status', db)).toBe('ComboBox');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it('returns CheckBox when own type is CheckBox (direct NoYes field) but the specificity chain resolves nothing', async () => {
+    const fs = await import('fs');
+    const os = await import('os');
+    const path = await import('path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ctrltype-noy-'));
+    const file = path.join(dir, 'ContosoOrders.xml');
+    fs.writeFileSync(file,
+      `<AxTable xmlns:i="http://www.w3.org/2001/XMLSchema-instance"><Name>ContosoOrders</Name><Fields>` +
+      `<AxTableField xmlns="" i:type="AxTableFieldEnum"><Name>IsActive</Name><EnumType>NoYes</EnumType></AxTableField>` +
+      `</Fields></AxTable>`);
+    try {
+      const base = fakeDb({ fields: { 'ContosoOrders.IsActive': 'Enum' } });
+      const db = {
+        prepare(sql: string) {
+          const inner = base.prepare(sql);
+          if (/SELECT file_path FROM symbols/.test(sql)) return { ...inner, get: () => ({ file_path: file }) };
+          return inner;
+        },
+      };
+      expect(resolveControlTypeForField('ContosoOrders', 'IsActive', db)).toBe('CheckBox');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('resolveControlTypeForField: Guid field (Bug 2)', () => {
+  it('returns Guid for a Guid-typed field (which the add-control guard then rejects)', async () => {
+    const fs = await import('fs');
+    const os = await import('os');
+    const path = await import('path');
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'ctrltype-guid-'));
+    const file = path.join(dir, 'ContosoSession.xml');
+    fs.writeFileSync(file,
+      `<AxTable xmlns:i="http://www.w3.org/2001/XMLSchema-instance"><Name>ContosoSession</Name><Fields>` +
+      `<AxTableField xmlns="" i:type="AxTableFieldGuid"><Name>SessionId</Name></AxTableField>` +
+      `</Fields></AxTable>`);
+    try {
+      const base = fakeDb({});
+      const db = {
+        prepare(sql: string) {
+          const inner = base.prepare(sql);
+          if (/SELECT file_path FROM symbols/.test(sql)) return { ...inner, get: () => ({ file_path: file }) };
+          return inner;
+        },
+      };
+      expect(resolveControlTypeForField('ContosoSession', 'SessionId', db)).toBe('Guid');
+    } finally {
+      fs.rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});
+
+describe('unsupportedControlTypeMessage', () => {
+  it('returns a message for Guid', () => {
+    const msg = unsupportedControlTypeMessage('Guid');
+    expect(msg).toBeTruthy();
+    expect(msg).toContain('Guid');
+  });
+
+  it('returns undefined for all supported types', () => {
+    for (const t of ['String', 'ComboBox', 'CheckBox', 'Real', 'Date', 'Integer', 'Int64', 'DateTime', 'Time', undefined]) {
+      expect(unsupportedControlTypeMessage(t)).toBeUndefined();
+    }
   });
 });
 

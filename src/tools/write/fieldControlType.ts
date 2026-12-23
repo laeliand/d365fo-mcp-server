@@ -69,7 +69,27 @@ export function resolveControlTypeForField(
     const base = asControlType(resolveEdtBaseType(dataField, db));
     if (base) return base;
   }
+  // The table XML already told us this field is an enum (ComboBox or CheckBox from the
+  // NoYes EnumType). The specificity chain above could not confirm which enum it is —
+  // e.g. the index has 'Enum' as the signature rather than the actual enum name — so
+  // fall back to the own type rather than the String default.
+  if (own?.typeValue === 'ComboBox' || own?.typeValue === 'CheckBox') return own.typeValue;
   return asControlType(heuristicEdtBaseType(dataField));
+}
+
+/**
+ * Error message when the caller asks to add a control for a field type that has
+ * no corresponding D365FO form control. Returns `undefined` for supported types.
+ *
+ * D365FO has no `AxFormGuidControl`: a Guid field cannot be presented as a
+ * visible control in a form group or grid. The bridge would silently write
+ * nothing valid, so callers should surface this before writing anything.
+ */
+export function unsupportedControlTypeMessage(controlType: string | undefined): string | undefined {
+  if (controlType === 'Guid') {
+    return 'D365FO has no form control type for Guid fields. This field cannot be added to a form group or grid as a visible control.';
+  }
+  return undefined;
 }
 
 /**
