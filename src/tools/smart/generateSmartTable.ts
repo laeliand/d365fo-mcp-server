@@ -28,6 +28,7 @@ import { recordCreatedArtifact } from '../../workspace/createdArtifactLedger.js'
 import { isKernelEdt, kernelEdtBaseType } from '../../knowledge/kernelEdts.js';
 import { resolveEdtRelations } from '../xml/edtRelationResolver.js';
 import { isOwnKeyEdtRelation } from '../xml/tableBpDefaults.js';
+import { upsertTableFieldProperty } from '../xml/tableFieldPropertyEdit.js';
 
 interface GenerateSmartTableArgs {
   name: string;
@@ -478,7 +479,7 @@ export async function handleGenerateSmartTable(
       fields.push({ name: 'TransDate', edt: 'TransDate' });
       fields.push({ name: 'Amount', edt: 'AmountMST' });
     } else if (tableGroup === 'Parameter') {
-      fields.push({ name: 'Key', edt: 'String255', mandatory: true });
+      fields.push({ name: 'Key', edt: 'ParameterSetId' });
       fields.push({ name: 'Value', edt: 'String255' });
     } else {
       fields.push({ name: 'RecId', edt: 'RecId', mandatory: true });
@@ -750,6 +751,26 @@ export async function handleGenerateSmartTable(
     }
   }
 
+  // Parameter table: auto-generate initValue() to initialise the singleton Key=0
+  if (tableGroup === 'Parameter' && fields.some(f => f.name === 'Key') &&
+      !generatedMethods.some(m => m.name === 'initValue')) {
+    generatedMethods.push({
+      name: 'initValue',
+      source: [
+        `public void initValue()`,
+        `{`,
+        `    super();`,
+        `    this.Key = 0;`,
+        `}`,
+      ].join('\n'),
+    });
+    console.log(`[generateSmartTable] Added initValue() for Parameter table`);
+  }
+
+  // Key field names that should be AllowEdit=No but NOT Mandatory (Parameter singleton pattern)
+  const paramOptionalKeyFields: readonly string[] =
+    tableGroup === 'Parameter' && fields.some(f => f.name === 'Key') ? ['Key'] : [];
+
   // HARD-BLOCK: when no fieldsHint was provided (and no copyFrom / generateCommonFields),
   // return an error immediately — do NOT generate any XML that the AI might use.
   // The AI MUST retry with explicit fieldsHint extracted from the user's description.
@@ -798,7 +819,7 @@ export async function handleGenerateSmartTable(
   // Text-only path: non-Windows (bridge unavailable, the local companion writes the file)
   // or an explicit preview=true, which is the only way to scaffold without a disk write.
   if (isNonWindows || preview) {
-    const xml = withTableBpDefaults(builder.buildTableXml({
+    let xml = withTableBpDefaults(builder.buildTableXml({
       name: finalName,
       label: label || finalName,
       tableGroup,
@@ -807,7 +828,12 @@ export async function handleGenerateSmartTable(
       indexes,
       relations,
       methods: generatedMethods.length > 0 ? generatedMethods : undefined,
-    }));
+    }), paramOptionalKeyFields);
+    // Parameter table: Key field must not be editable on create (singleton pattern)
+    if (paramOptionalKeyFields.length > 0) {
+      const r = upsertTableFieldProperty(xml, 'Key', 'AllowEditOnCreate', 'No');
+      if (r.ok && r.xml) xml = r.xml;
+    }
 
     console.log(`[generateSmartTable] Generated XML for Azure/Linux (${xml.length} bytes)`);
 
@@ -956,9 +982,18 @@ export async function handleGenerateSmartTable(
       // the cached copy back over it.
       try {
         const onDisk = await fs.promises.readFile(bridgeResult.filePath, 'utf-8');
-        const reconciled = reconcileTableCreateProperties(onDisk, undefined, { dropWriterDeleteActions: true });
-        if (reconciled.xml !== onDisk) {
-          await writeFileAtomic(bridgeResult.filePath, normalizeD365Xml(reconciled.xml));
+        const reconciled = reconcileTableCreateProperties(onDisk, undefined, {
+          dropWriterDeleteActions: true,
+          optionalFields: paramOptionalKeyFields,
+        });
+        let patchedXml = reconciled.xml;
+        // Parameter table: Key field must not be editable on create (singleton pattern)
+        if (paramOptionalKeyFields.length > 0) {
+          const r = upsertTableFieldProperty(patchedXml, 'Key', 'AllowEditOnCreate', 'No');
+          if (r.ok && r.xml) patchedXml = r.xml;
+        }
+        if (patchedXml !== onDisk) {
+          await writeFileAtomic(bridgeResult.filePath, normalizeD365Xml(patchedXml));
           void debouncedRefresh.refresh(bridge);
         }
       } catch (e) {
@@ -1041,7 +1076,7 @@ export async function handleGenerateSmartTable(
 
   // ── Fallback: SmartXmlBuilder → fs.writeFile (no bridge or bridge unavailable) ──
   // Generate XML
-  const xml = withTableBpDefaults(builder.buildTableXml({
+  let xml = withTableBpDefaults(builder.buildTableXml({
     name: finalName,
     label: label || finalName,
     tableGroup,
@@ -1050,7 +1085,12 @@ export async function handleGenerateSmartTable(
     indexes,
     relations,
     methods: generatedMethods.length > 0 ? generatedMethods : undefined,
-  }));
+  }), paramOptionalKeyFields);
+  // Parameter table: Key field must not be editable on create (singleton pattern)
+  if (paramOptionalKeyFields.length > 0) {
+    const r = upsertTableFieldProperty(xml, 'Key', 'AllowEditOnCreate', 'No');
+    if (r.ok && r.xml) xml = r.xml;
+  }
 
   console.log(`[generateSmartTable] Generated XML via SmartXmlBuilder (${xml.length} bytes)`);
 
@@ -1688,6 +1728,6 @@ export function suggestEdtFromFieldName(fieldName: string): string {
  * SubscriberAccessLevel), so the preview, the non-Windows text and the fallback
  * write match what the bridge path ends up with.
  */
-function withTableBpDefaults(xml: string): string {
-  return reconcileTableCreateProperties(xml, undefined, { dropWriterDeleteActions: true }).xml;
+function withTableBpDefaults(xml: string, optionalFields: readonly string[] = []): string {
+  return reconcileTableCreateProperties(xml, undefined, { dropWriterDeleteActions: true, optionalFields }).xml;
 }

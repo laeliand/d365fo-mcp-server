@@ -28,6 +28,17 @@ those are called out explicitly below.
 
 ## [Unreleased]
 
+### Fixed
+
+- **Parameter table scaffold no longer marks the `Key` field as `Mandatory=Yes`.**
+  D365FO singleton parameter tables use `Key=0` as the one-record sentinel; `Mandatory=Yes`
+  on an integer field means non-zero, which caused "Field must be filled in" on every save.
+  The `Key` field is now scaffolded with `AllowEdit=No` and `AllowEditOnCreate=No` (the
+  singleton must not be editable) but without `Mandatory`. An `initValue()` method is
+  auto-generated that calls `super()` and sets `this.Key = 0;`, so the singleton record is
+  initialised correctly. These fixes apply to the C# bridge path, the SmartXmlBuilder
+  fallback, and the preview path.
+
 ### Added
 
 - **A data entity's joined data source can select just the columns you name.**

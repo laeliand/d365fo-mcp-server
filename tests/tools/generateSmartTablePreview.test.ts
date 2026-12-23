@@ -101,3 +101,61 @@ describe('scaffold table preview=true (#21)', () => {
     ).rejects.toThrow(/Cannot determine PackagesLocalDirectory/);
   });
 });
+
+describe('parameter table scaffold (TableGroup=Parameter)', () => {
+  beforeEach(() => {
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    vi.stubEnv('EXTENSION_PREFIX', '');
+  });
+
+  afterEach(() => {
+    Object.defineProperty(process, 'platform', { value: 'win32', configurable: true });
+    vi.unstubAllEnvs();
+  });
+
+  async function buildParamTable() {
+    return handleGenerateSmartTable(
+      {
+        name: 'ContosoFinvoiceParam',
+        modelName: 'MyModel',
+        tableGroup: 'Parameter',
+        preview: true,
+        fields: [{ name: 'Key', edt: 'ParameterSetId' }, { name: 'SendByEmail', edt: 'NoYesId' }],
+      },
+      symbolIndex,
+    );
+  }
+
+  function extractKeyFieldBlock(text: string): string {
+    const keyNamePos = text.indexOf('<Name>Key</Name>');
+    if (keyNamePos === -1) return '';
+    const blockStart = text.lastIndexOf('<AxTableField ', keyNamePos);
+    const blockEnd = text.indexOf('</AxTableField>', keyNamePos) + '</AxTableField>'.length;
+    return text.slice(blockStart, blockEnd);
+  }
+
+  it('Key field is not mandatory (singleton Key=0 must be valid)', async () => {
+    const result = await buildParamTable();
+    const text = result?.content[0].text as string;
+    expect(text).toContain('<AxTable');
+    expect(text).toContain('<Name>Key</Name>');
+    // Key=0 is the singleton sentinel; Mandatory=Yes on an int means non-zero required
+    const keyFieldBlock = extractKeyFieldBlock(text);
+    expect(keyFieldBlock).not.toContain('<Mandatory>Yes</Mandatory>');
+  });
+
+  it('Key field has AllowEdit=No and AllowEditOnCreate=No', async () => {
+    const result = await buildParamTable();
+    const text = result?.content[0].text as string;
+    const keyFieldBlock = extractKeyFieldBlock(text);
+    expect(keyFieldBlock).toContain('<AllowEdit>No</AllowEdit>');
+    expect(keyFieldBlock).toContain('<AllowEditOnCreate>No</AllowEditOnCreate>');
+  });
+
+  it('auto-generates initValue() method that sets Key=0', async () => {
+    const result = await buildParamTable();
+    const text = result?.content[0].text as string;
+    expect(text).toContain('initValue');
+    expect(text).toContain('this.Key = 0');
+  });
+});
