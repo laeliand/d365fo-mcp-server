@@ -549,10 +549,12 @@ export async function handleGenerateSmartTable(
   }
 
   // If primaryKeyFields is specified, mark those fields as mandatory (overrides auto-detection)
+  // Exception: Parameter table Key field must NOT be mandatory — Key=0 is the singleton sentinel
+  // and Mandatory=Yes on an integer field requires non-zero, breaking initValue().
   if (primaryKeyFields && primaryKeyFields.length > 0) {
     for (const pkFieldName of primaryKeyFields) {
       const f = fields.find(f => f.name === pkFieldName);
-      if (f) { f.mandatory = true; }
+      if (f && !(tableGroup === 'Parameter' && pkFieldName === 'Key')) { f.mandatory = true; }
     }
   }
 

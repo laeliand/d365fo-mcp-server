@@ -158,4 +158,25 @@ describe('parameter table scaffold (TableGroup=Parameter)', () => {
     expect(text).toContain('initValue');
     expect(text).toContain('this.Key = 0');
   });
+
+  it('Key field not mandatory even when primaryKeyFields explicitly includes Key', async () => {
+    // Regression guard for the bypass: when primaryKeyFields=['Key'] is passed, the
+    // primaryKeyFields handler used to set f.mandatory=true before the builder ran,
+    // causing the builder to write <Mandatory>Yes</Mandatory> which optionalFields
+    // in applyKeyFields did not remove.
+    const result = await handleGenerateSmartTable(
+      {
+        name: 'ContosoFinvoiceParam',
+        modelName: 'MyModel',
+        tableGroup: 'Parameter',
+        preview: true,
+        fields: [{ name: 'Key', edt: 'ParameterSetId' }, { name: 'SendByEmail', edt: 'NoYesId' }],
+        primaryKeyFields: ['Key'],
+      },
+      symbolIndex,
+    );
+    const text = result?.content[0].text as string;
+    const keyFieldBlock = extractKeyFieldBlock(text);
+    expect(keyFieldBlock).not.toContain('<Mandatory>Yes</Mandatory>');
+  });
 });
