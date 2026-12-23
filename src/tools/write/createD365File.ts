@@ -1578,6 +1578,25 @@ async function runCreate(
     const targetNote = packageAliasNote + target.notes.map(n => `\n${n}`).join('');
     if (outcome) Object.assign(outcome, { filePath: normalizedFullPath, diskPath });
 
+    // A data entity and a table share the same X++ type namespace and cannot have
+    // the same name. Check the model's AxTable folder before writing anything.
+    if (args.objectType === 'data-entity') {
+      const tableFilePath = path.join(path.dirname(modelPath), 'AxTable', `${finalObjectName}.xml`);
+      let tableExists = false;
+      try { await fs.access(tableFilePath); tableExists = true; } catch { /* no collision */ }
+      if (tableExists) {
+        return {
+          content: [{
+            type: 'text',
+            text: `❌ A table named '${finalObjectName}' already exists in this model. D365FO does not allow ` +
+              `a data entity and a table with the same name in the same X++ namespace. ` +
+              `Use '${finalObjectName}Entity' for the data entity instead.`,
+          }],
+          isError: true,
+        };
+      }
+    }
+
     // Ensure directory exists (create if needed)
     const directory = path.dirname(diskPath);
 

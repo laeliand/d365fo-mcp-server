@@ -28,6 +28,15 @@ those are called out explicitly below.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`create(objectType="data-entity")` now refuses when a table with the same name exists in the
+  model.** In D365FO, a data entity class and a table live in the same X++ type namespace and cannot
+  share a name — the AOT compiles but X++ throws a name-collision error at runtime. The create path
+  now checks for `AxTable/<EntityName>.xml` in the model metadata folder before writing anything;
+  if found it returns an error naming the collision and suggesting the standard `<Name>Entity` suffix.
+  Before, the file was written and the error only surfaced at build time.
+
 ### Added
 
 - **A data entity's joined data source can select just the columns you name.**
