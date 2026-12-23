@@ -30,6 +30,16 @@ those are called out explicitly below.
 
 ### Added
 
+- **`create(objectType="table", xmlContent=…)` warns when a relation is missing
+  `<RelationshipType>` or `<RelatedTableCardinality>`.** The BP check
+  `BPErrorTableRelationshipPropertiesCompleteness` fires at build time, long after the file
+  was written, making the root cause hard to trace. The server now scans every
+  `<AxTableRelation>` block in the written XML and appends a ⚠️ warning to the tool
+  response for each relation that is still missing either property after the auto-fix pass,
+  naming the relation and recommending
+  `<RelationshipType>Association</RelationshipType>` and
+  `<RelatedTableCardinality>ExactlyOne</RelatedTableCardinality>`.
+
 - **A data entity's joined data source can select just the columns you name.**
   `add-data-source` on a `data-entity` now takes `dynamicFields=false`, which leaves
   `DynamicFields` out (= No) instead of always writing `Yes`, so the joined table no longer

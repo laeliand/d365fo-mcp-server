@@ -78,7 +78,7 @@ import {
   reconcileTableCreateProperties,
   renderTableCreateHonestyReport,
 } from '../xml/createTablePropertyHonesty.js';
-import { relationFieldsFromSpecs, relationOnDeleteFromSpecs, type TableBpDefaultsOptions } from '../xml/tableBpDefaults.js';
+import { relationFieldsFromSpecs, relationOnDeleteFromSpecs, missingTableRelationProps, type TableBpDefaultsOptions } from '../xml/tableBpDefaults.js';
 import { fieldEdtNames, resolveEdtRelations } from '../xml/edtRelationResolver.js';
 import { applyMenuItemBpDefaults, renderMenuItemBpNote } from '../xml/menuItemBpDefaults.js';
 import { menuItemFormAllLocal, menuItemFormRefHint } from '../xml/formDataSourceDomain.js';
@@ -2378,7 +2378,27 @@ async function runCreate(
       );
       xmlContent = reconciled.xml;
       tableHonestyReport = renderTableCreateHonestyReport(reconciled);
-    } else if (menuItemKindOf(args.objectType)) {
+    }
+
+    // When the caller provided raw xmlContent for a table, warn about any
+    // <AxTableRelation> blocks still missing <RelationshipType> or
+    // <RelatedTableCardinality> after the auto-fix pass above. The BP check
+    // BPErrorTableRelationshipPropertiesCompleteness fires at build time — a
+    // delayed error that is hard to trace back to the XML.
+    let tableRelationBpWarning = '';
+    if (args.objectType === 'table' && args.xmlContent) {
+      const incomplete = missingTableRelationProps(xmlContent);
+      if (incomplete.length > 0) {
+        tableRelationBpWarning = incomplete.map(r =>
+          `\n⚠️ Relation '${r.name}' is missing \`<${r.missing.join('>\` and/or \`<')}>\`` +
+          ` — D365FO BP check will fail (BPErrorTableRelationshipPropertiesCompleteness).` +
+          ` Recommended values: \`<RelationshipType>Association</RelationshipType>\`` +
+          ` and \`<RelatedTableCardinality>ExactlyOne</RelatedTableCardinality>\`.`
+        ).join('');
+      }
+    }
+
+    if (menuItemKindOf(args.objectType)) {
       // Same report slot: the BP defaults a menu item got (menuItemBpDefaults.ts).
       const r = applyMenuItemBpDefaults(xmlContent, args.properties as Record<string, unknown> | undefined, {
         allDataSourcesLocal: await menuItemFormAllLocal(xmlContent, readDbOf(context)),
@@ -2817,7 +2837,7 @@ async function runCreate(
               ? '\n⚠️ sourceCode was not applied: xmlContent is written as given.'
               : '') +
             bridgeFallbackNote +
-            nested.note + tableHonestyReport +
+            nested.note + tableHonestyReport + tableRelationBpWarning +
             createTagsNote +
             rawLabelBpWarning(args.properties, finalObjectName) +
             labelAutoNote +

@@ -812,3 +812,28 @@ export function insertTableRelation(
   }
   return { ok: true, xml: crlf ? out.replace(/\n/g, '\r\n') : out };
 }
+
+/**
+ * Returns the names of `<AxTableRelation>` blocks in `xml` that are missing
+ * `<RelationshipType>` or `<RelatedTableCardinality>`.
+ *
+ * Used to warn callers who supply raw `xmlContent` that the BP check
+ * `BPErrorTableRelationshipPropertiesCompleteness` will fire.  The check is
+ * purely structural (no indentation dependency) so it catches hand-written XML
+ * of any style, including cases where the indentation-aware auto-fix in
+ * `applyRelationProperties` could not insert the missing elements.
+ */
+export function missingTableRelationProps(
+  xml: string,
+): Array<{ name: string; missing: ('RelationshipType' | 'RelatedTableCardinality')[] }> {
+  const results: Array<{ name: string; missing: ('RelationshipType' | 'RelatedTableCardinality')[] }> = [];
+  for (const m of xml.matchAll(/<AxTableRelation\b[\s\S]*?<\/AxTableRelation>/g)) {
+    const block = m[0];
+    const name = /<Name>\s*([^<]+?)\s*<\/Name>/.exec(block)?.[1] ?? '(unnamed)';
+    const missing: ('RelationshipType' | 'RelatedTableCardinality')[] = [];
+    if (!/<RelationshipType>/.test(block)) missing.push('RelationshipType');
+    if (!/<RelatedTableCardinality>/.test(block)) missing.push('RelatedTableCardinality');
+    if (missing.length > 0) results.push({ name, missing });
+  }
+  return results;
+}
