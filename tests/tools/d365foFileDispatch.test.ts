@@ -124,8 +124,9 @@ describe('d365fo_file dispatcher — params merge', () => {
     }), ctx);
     expect(r.isError).toBe(true);
     expect(modifyD365FileTool).not.toHaveBeenCalled();
-    expect(r.content[0].text).toContain('action="create"');
+    expect(r.content[0].text).toContain("action='create'");
     expect(r.content[0].text).toContain('overwrite=true');
+    expect(r.content[0].text).toContain("xmlContent='<your xml>'");
   });
 
   it('rejects xmlContent on action="modify" even without overwrite', async () => {
@@ -137,7 +138,7 @@ describe('d365fo_file dispatcher — params merge', () => {
     }), ctx);
     expect(r.isError).toBe(true);
     expect(modifyD365FileTool).not.toHaveBeenCalled();
-    expect(r.content[0].text).toContain('action="create"');
+    expect(r.content[0].text).toContain("action='create'");
   });
 
   it('rejects xmlContent nested in params on action="modify"', async () => {

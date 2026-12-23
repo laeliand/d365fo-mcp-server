@@ -392,6 +392,14 @@ those are called out explicitly below.
 
 ### Fixed
 
+- **`d365fo_file(action="modify")` with `xmlContent` and an unknown `operation` name now return
+  actionable errors pointing to `action='create'`.** Passing `xmlContent` to `action="modify"`
+  previously produced a terse message with no guidance; it now says "`xmlContent` is not supported
+  on `action='modify'`" and directs the caller to use `action='create'` with `overwrite=true` and
+  `xmlContent='<your xml>'`. An unknown `operation` name on `action="modify"` already listed valid
+  names; it now appends the same `action='create'` redirect, since users who reach for a
+  non-existent modify-xml-content operation typically want to rewrite the whole file.
+
 - **`labels(action="search")` reads an uppercase NOT, OR, AND or NEAR as a word, and keeps
   punctuated queries on the index.** Only hyphenated words were quoted for FTS5, so the rest of
   the query was FTS5 syntax: `Do NOT post` returned the labels with "do" that do not contain

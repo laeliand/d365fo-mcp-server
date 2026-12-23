@@ -1582,7 +1582,8 @@ function renderParamLine(name: string, marker: string): string {
  */
 export function renderOpSpec(operation: string): string {
   const op = D365FO_FILE_OP_SPECS[operation];
-  if (!op) return `Unknown operation '${operation}'. Valid operations: ${Object.keys(D365FO_FILE_OP_SPECS).join(', ')}.`;
+  if (!op) return `Unknown operation '${operation}'. Valid operations: ${Object.keys(D365FO_FILE_OP_SPECS).join(', ')}. ` +
+    `To replace the full object XML, use \`action='create'\` with \`overwrite=true\` and \`xmlContent='<your xml>'\`.`;
   const lines = [
     // The published schema no longer carries op params (issue #825), so the spec
     // names the lookup that returns it — otherwise the only way to see the

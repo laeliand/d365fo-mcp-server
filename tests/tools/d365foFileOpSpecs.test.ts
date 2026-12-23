@@ -77,4 +77,11 @@ describe('d365fo_file op-spec registry', () => {
     expect(spec).toContain('add-method');
     expect(spec).toContain('modify-property');
   });
+
+  it('renderOpSpec includes the xmlContent hint for an unknown op', () => {
+    const spec = renderOpSpec('replace-xml');
+    expect(spec).toContain("action='create'");
+    expect(spec).toContain('overwrite=true');
+    expect(spec).toContain("xmlContent='<your xml>'");
+  });
 });

@@ -808,8 +808,8 @@ export async function d365foFileTool(request: CallToolRequest, context: XppServe
       return {
         content: [{
           type: 'text',
-          text: `❌ d365fo_file(action="modify"): \`xmlContent\` is not supported on action="modify". ` +
-            `To rewrite an entire object's XML, use action="create" with overwrite=true.`,
+          text: `❌ \`xmlContent\` is not supported on \`action='modify'\`. ` +
+            `To rewrite an object's full XML, use \`action='create'\` with \`overwrite=true\` and \`xmlContent='<your xml>'\`.`,
         }],
         isError: true,
       };
