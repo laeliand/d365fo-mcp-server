@@ -391,6 +391,7 @@ export const directXmlModifyProperty = serializedOnFile(async (
   try {
     const rawContent = await fs.readFile(filePath, 'utf-8');
     const content = rawContent.replace(/^﻿/, '');
+    propertyValue = propertyValue.trim();
     const escapedValue = String(propertyValue)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

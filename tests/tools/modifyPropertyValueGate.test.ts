@@ -185,6 +185,15 @@ describe('a write that throws halfway', () => {
   });
 });
 
+describe('trailing whitespace in propertyValue', () => {
+  it('strips trailing space before writing so the XML element has no trailing space', async () => {
+    const r = await modify('AxTable', 'table', 'ContosoRentTable', TABLE, 'Label', '@SYS1 ');
+    expect(r.isError, r.text).toBe(false);
+    expect(r.after).not.toMatch(/>@SYS1 </);
+    expect(r.after).toContain('>@SYS1<');
+  });
+});
+
 describe('the value check itself', () => {
   it('has nothing to say on an unknown type or property, a string, or an empty value', () => {
     expect(checkScalarValue('AxForm', 'TableGroup', 'x')).toBeUndefined();

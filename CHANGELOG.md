@@ -28,6 +28,15 @@ those are called out explicitly below.
 
 ## [Unreleased]
 
+### Fixed
+
+- **`modify-property` no longer writes a trailing space into the XML element value.**
+  When `propertyValue` contained leading or trailing whitespace (e.g. `"SimpleList "` as a
+  form design pattern), the space was written verbatim into the XML, producing
+  `<Pattern>SimpleList </Pattern>`. The D365FO BP pattern validator does an exact-match against
+  the expected value and fails on the extra space. `directXmlModifyProperty` now trims
+  `propertyValue` before any path uses it.
+
 ### Added
 
 - **A data entity's joined data source can select just the columns you name.**
